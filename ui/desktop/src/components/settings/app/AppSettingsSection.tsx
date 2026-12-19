@@ -19,6 +19,7 @@ import ThemeSelector from '../../GooseSidebar/ThemeSelector';
 import BlockLogoBlack from './icons/block-lockup_black.png';
 import BlockLogoWhite from './icons/block-lockup_white.png';
 import TelemetrySettings from './TelemetrySettings';
+import ThemeStudio from './ThemeStudio';
 import { trackSettingToggled } from '../../../utils/analytics';
 import type { LanguageSetting } from '../../../utils/settings';
 
@@ -473,8 +474,9 @@ export default function AppSettingsSection({ scrollToSection }: AppSettingsSecti
           <CardTitle className="mb-1">{intl.formatMessage(i18n.themeTitle)}</CardTitle>
           <CardDescription>{intl.formatMessage(i18n.themeDesc)}</CardDescription>
         </CardHeader>
-        <CardContent className="pt-4 px-4">
+        <CardContent className="pt-4 px-4 space-y-3">
           <ThemeSelector className="w-auto" hideTitle horizontal />
+          <ThemeStudio />
         </CardContent>
       </Card>
 

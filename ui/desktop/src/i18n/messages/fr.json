@@ -4807,5 +4807,128 @@
   },
   "contextXray.autoCompactionPending": {
     "defaultMessage": "Seuil de compactage automatique dépassé : la conversation est compactée avant l'envoi de la prochaine requête."
+  },
+  "themeSelector.customThemes": {
+    "defaultMessage": "Vos thèmes"
+  },
+  "themeStudio.apply": {
+    "defaultMessage": "Appliquer"
+  },
+  "themeStudio.backgroundInfo": {
+    "defaultMessage": "Fond accentué"
+  },
+  "themeStudio.backgroundInverse": {
+    "defaultMessage": "Fond inversé"
+  },
+  "themeStudio.backgroundPrimary": {
+    "defaultMessage": "Arrière-plan principal"
+  },
+  "themeStudio.backgroundSecondary": {
+    "defaultMessage": "Arrière-plan secondaire"
+  },
+  "themeStudio.backgroundTertiary": {
+    "defaultMessage": "Arrière-plan tertiaire"
+  },
+  "themeStudio.baseVariant": {
+    "defaultMessage": "Couleurs de base"
+  },
+  "themeStudio.borderPrimary": {
+    "defaultMessage": "Bordures principales"
+  },
+  "themeStudio.borderSecondary": {
+    "defaultMessage": "Bordures secondaires"
+  },
+  "themeStudio.cancel": {
+    "defaultMessage": "Annuler"
+  },
+  "themeStudio.colors": {
+    "defaultMessage": "Couleurs"
+  },
+  "themeStudio.contrast": {
+    "defaultMessage": "Vérification des contrastes"
+  },
+  "themeStudio.contrastOk": {
+    "defaultMessage": "Les contrastes du texte passent le contrôle d’accessibilité de base."
+  },
+  "themeStudio.contrastWarning": {
+    "defaultMessage": "{count} associations de couleurs peuvent être difficiles à lire."
+  },
+  "themeStudio.dark": {
+    "defaultMessage": "Sombre"
+  },
+  "themeStudio.delete": {
+    "defaultMessage": "Supprimer"
+  },
+  "themeStudio.deleteConfirm": {
+    "defaultMessage": "Supprimer le thème « {name} » ?"
+  },
+  "themeStudio.description": {
+    "defaultMessage": "Créez un thème à partir d’une image et essayez-le en direct dans Goose."
+  },
+  "themeStudio.export": {
+    "defaultMessage": "Exporter le fichier"
+  },
+  "themeStudio.image": {
+    "defaultMessage": "Image d’inspiration"
+  },
+  "themeStudio.imageAlt": {
+    "defaultMessage": "Inspiration du thème"
+  },
+  "themeStudio.imageError": {
+    "defaultMessage": "Impossible de lire cette image."
+  },
+  "themeStudio.imageHelp": {
+    "defaultMessage": "Choisissez une image JPG, PNG ou WebP. Les couleurs sont extraites sur votre ordinateur."
+  },
+  "themeStudio.import": {
+    "defaultMessage": "Importer un fichier"
+  },
+  "themeStudio.invalidFile": {
+    "defaultMessage": "Ce fichier n’est pas un thème Theme Studio valide."
+  },
+  "themeStudio.invalidTheme": {
+    "defaultMessage": "Vérifiez le nom et les couleurs du thème avant de l’enregistrer ou de l’exporter."
+  },
+  "themeStudio.light": {
+    "defaultMessage": "Clair"
+  },
+  "themeStudio.name": {
+    "defaultMessage": "Nom du thème"
+  },
+  "themeStudio.open": {
+    "defaultMessage": "Ouvrir Theme Studio"
+  },
+  "themeStudio.palette": {
+    "defaultMessage": "Palette extraite"
+  },
+  "themeStudio.ringPrimary": {
+    "defaultMessage": "Couleur de focus"
+  },
+  "themeStudio.save": {
+    "defaultMessage": "Enregistrer et appliquer"
+  },
+  "themeStudio.savedThemes": {
+    "defaultMessage": "Thèmes enregistrés"
+  },
+  "themeStudio.textInfo": {
+    "defaultMessage": "Texte accentué"
+  },
+  "themeStudio.textInverse": {
+    "defaultMessage": "Texte inversé"
+  },
+  "themeStudio.textPrimary": {
+    "defaultMessage": "Texte principal"
+  },
+  "themeStudio.textSecondary": {
+    "defaultMessage": "Texte secondaire"
+  },
+  "themeStudio.textTertiary": {
+    "defaultMessage": "Texte tertiaire"
+  },
+  "themeStudio.title": {
+    "defaultMessage": "Theme Studio"
+  },
+  "themeStudio.untitled": {
+    "defaultMessage": "Mon thème"
   }
 }

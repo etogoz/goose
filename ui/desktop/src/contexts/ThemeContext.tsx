@@ -1,18 +1,38 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
-import { applyThemeTokens, buildMcpHostStyles, themes } from '../theme/theme-tokens';
-import type { ThemeId, ThemeVariant } from '../theme/theme-tokens';
-import { defaultSettings } from '../utils/settings';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { McpUiHostStyles } from '@modelcontextprotocol/ext-apps/app-bridge';
+import {
+  applyThemeTokens,
+  buildMcpHostStyles,
+  getThemeDefinition,
+  registerCustomTheme,
+  themes,
+} from '../theme/theme-tokens';
+import type { ThemeId, ThemeVariant } from '../theme/theme-tokens';
+import { parseCustomTheme, THEME_STUDIO_PREVIEW_ID } from '../theme/theme-schema';
+import type { CustomTheme } from '../theme/theme-schema';
+import {
+  getStoredActiveThemeId,
+  loadCustomThemes,
+  persistCustomThemes,
+  restoreCustomThemes,
+  setStoredActiveThemeId,
+} from '../theme/theme-studio-store';
+import { defaultSettings } from '../utils/settings';
+import type { Settings } from '../utils/settings';
 
-type ThemePreference = 'light' | 'dark' | 'aura' | 'system';
+type ThemePreference = string;
 type ResolvedTheme = ThemeVariant;
 
 interface ThemeContextValue {
   userThemePreference: ThemePreference;
-  setUserThemePreference: (pref: ThemePreference) => void;
+  setUserThemePreference: (pref: ThemePreference) => Promise<void>;
   resolvedThemeId: ThemeId;
   resolvedTheme: ResolvedTheme;
   mcpHostStyles: McpUiHostStyles;
+  customThemes: Record<string, CustomTheme>;
+  saveCustomTheme: (theme: CustomTheme) => Promise<void>;
+  deleteCustomTheme: (themeId: string) => Promise<void>;
+  previewCustomTheme: (theme: CustomTheme | null) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -21,13 +41,13 @@ function getSystemTheme(): ResolvedTheme {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-// Resolve a user preference to a concrete theme id. 'system' picks the light or
-// dark built-in from the OS; named themes (light/dark/aura) map to themselves.
 function resolveThemeId(preference: ThemePreference): ThemeId {
-  if (preference === 'system') {
-    return getSystemTheme();
-  }
-  return preference;
+  if (preference === 'system') return getSystemTheme();
+  return Object.hasOwn(themes, preference) ? preference : defaultSettings.theme;
+}
+
+function isBuiltInTheme(value: string): value is Settings['theme'] {
+  return value === 'light' || value === 'dark' || value === 'aura';
 }
 
 function applyThemeToDocument(theme: ResolvedTheme): void {
@@ -42,26 +62,40 @@ interface ThemeProviderProps {
 }
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
-  // Start with light theme to avoid flash, will update once settings load
-  const [userThemePreference, setUserThemePreferenceState] = useState<ThemePreference>('light');
-  const [resolvedThemeId, setResolvedThemeId] = useState<ThemeId>('light');
-  const resolvedTheme = themes[resolvedThemeId].variant;
-  const mcpHostStyles = useMemo(() => buildMcpHostStyles(resolvedThemeId), [resolvedThemeId]);
+  const [customThemes, setCustomThemes] = useState<Record<string, CustomTheme>>(() =>
+    restoreCustomThemes()
+  );
+  const [userThemePreference, setUserThemePreferenceState] = useState<ThemePreference>(
+    () => getStoredActiveThemeId(customThemes) ?? 'light'
+  );
+  const [resolvedThemeId, setResolvedThemeId] = useState<ThemeId>(
+    () => getStoredActiveThemeId(customThemes) ?? 'light'
+  );
+  const [preview, setPreview] = useState<{ revision: number } | null>(null);
+  const activeThemeId = preview ? THEME_STUDIO_PREVIEW_ID : resolvedThemeId;
+  const activeDefinition = getThemeDefinition(activeThemeId);
+  const resolvedTheme = activeDefinition.variant;
+  const mcpHostStyles = buildMcpHostStyles(activeThemeId);
 
   useEffect(() => {
+    let cancelled = false;
+
     async function loadThemeFromSettings() {
       try {
         const [useSystemTheme, savedTheme] = await Promise.all([
           window.electron.getSetting('useSystemTheme'),
           window.electron.getSetting('theme'),
         ]);
+        const storedActiveId = getStoredActiveThemeId(loadCustomThemes());
+        const preference =
+          storedActiveId ??
+          (useSystemTheme
+            ? 'system'
+            : Object.hasOwn(themes, savedTheme)
+              ? savedTheme
+              : defaultSettings.theme);
 
-        const theme =
-          typeof savedTheme === 'string' && Object.hasOwn(themes, savedTheme)
-            ? savedTheme
-            : defaultSettings.theme;
-        const preference: ThemePreference = useSystemTheme ? 'system' : theme;
-
+        if (cancelled) return;
         setUserThemePreferenceState(preference);
         setResolvedThemeId(resolveThemeId(preference));
       } catch (error) {
@@ -70,84 +104,134 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     }
 
     loadThemeFromSettings();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const setUserThemePreference = useCallback(async (preference: ThemePreference) => {
-    setUserThemePreferenceState(preference);
+    if (preference !== 'system' && !Object.hasOwn(themes, preference)) return;
 
+    const availableCustomThemes = loadCustomThemes();
+    const customTheme = availableCustomThemes[preference];
     const resolvedId = resolveThemeId(preference);
-    setResolvedThemeId(resolvedId);
 
-    // Save to settings
+    setStoredActiveThemeId(customTheme?.id ?? null);
+    setUserThemePreferenceState(preference);
+    setResolvedThemeId(resolvedId);
+    setPreview(null);
+
     try {
-      if (preference === 'system') {
-        await window.electron.setSetting('useSystemTheme', true);
-      } else {
-        await window.electron.setSetting('useSystemTheme', false);
-        await window.electron.setSetting('theme', preference);
+      await window.electron.setSetting('useSystemTheme', preference === 'system');
+      if (preference !== 'system') {
+        const settingsTheme =
+          customTheme?.baseVariant ??
+          (isBuiltInTheme(preference) ? preference : defaultSettings.theme);
+        await window.electron.setSetting('theme', settingsTheme);
       }
     } catch (error) {
       console.warn('[ThemeContext] Failed to save theme settings:', error);
     }
 
-    // Broadcast to other windows via Electron
     window.electron?.broadcastThemeChange({
-      mode: themes[resolvedId].variant,
+      mode: getThemeDefinition(resolvedId).variant,
       useSystemTheme: preference === 'system',
       theme: resolvedId,
     });
   }, []);
 
-  // Listen for system theme changes when preference is 'system'
+  const saveCustomTheme = useCallback(
+    async (theme: CustomTheme) => {
+      const parsedTheme = parseCustomTheme(theme);
+      const nextThemes = { ...loadCustomThemes(), [parsedTheme.id]: parsedTheme };
+      persistCustomThemes(nextThemes);
+      setCustomThemes(nextThemes);
+      await setUserThemePreference(parsedTheme.id);
+    },
+    [setUserThemePreference]
+  );
+
+  const deleteCustomTheme = useCallback(
+    async (themeId: string) => {
+      const nextThemes = { ...loadCustomThemes() };
+      delete nextThemes[themeId];
+      persistCustomThemes(nextThemes);
+      setCustomThemes(nextThemes);
+
+      if (userThemePreference === themeId || resolvedThemeId === themeId) {
+        await setUserThemePreference('light');
+      }
+    },
+    [resolvedThemeId, setUserThemePreference, userThemePreference]
+  );
+
+  const previewCustomTheme = useCallback((theme: CustomTheme | null) => {
+    if (!theme) {
+      setPreview(null);
+      return;
+    }
+
+    registerCustomTheme({ ...theme, id: THEME_STUDIO_PREVIEW_ID });
+    setPreview((current) => ({ revision: (current?.revision ?? 0) + 1 }));
+  }, []);
+
   useEffect(() => {
     if (userThemePreference !== 'system') return;
 
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-
-    const handleChange = () => {
-      setResolvedThemeId(getSystemTheme());
-    };
+    const handleChange = () => setResolvedThemeId(getSystemTheme());
 
     mediaQuery.addEventListener('change', handleChange);
     return () => mediaQuery.removeEventListener('change', handleChange);
   }, [userThemePreference]);
 
-  // Listen for theme changes from other windows (via Electron IPC)
   useEffect(() => {
     if (!window.electron) return;
 
     const handleThemeChanged = (_event: unknown, ...args: unknown[]) => {
       const themeData = args[0] as { useSystemTheme: boolean; theme: ThemeId };
-      const newPreference: ThemePreference = themeData.useSystemTheme ? 'system' : themeData.theme;
+      const availableCustomThemes = restoreCustomThemes();
+      const newPreference = themeData.useSystemTheme ? 'system' : themeData.theme;
+      if (newPreference !== 'system' && !Object.hasOwn(themes, newPreference)) return;
 
+      const customTheme = availableCustomThemes[newPreference];
+      setCustomThemes(availableCustomThemes);
+      setStoredActiveThemeId(customTheme?.id ?? null);
       setUserThemePreferenceState(newPreference);
       setResolvedThemeId(resolveThemeId(newPreference));
+      setPreview(null);
 
-      // Save to settings (don't await, fire and forget)
       if (newPreference === 'system') {
-        window.electron.setSetting('useSystemTheme', true);
+        void window.electron.setSetting('useSystemTheme', true);
       } else {
-        window.electron.setSetting('useSystemTheme', false);
-        window.electron.setSetting('theme', newPreference);
+        const settingsTheme =
+          customTheme?.baseVariant ??
+          (isBuiltInTheme(newPreference) ? newPreference : defaultSettings.theme);
+        void window.electron.setSetting('useSystemTheme', false);
+        void window.electron.setSetting('theme', settingsTheme);
       }
     };
 
     return window.electron.on('theme-changed', handleThemeChanged);
   }, []);
 
-  // Apply theme class and CSS tokens whenever the resolved theme changes
   useEffect(() => {
-    applyThemeToDocument(themes[resolvedThemeId].variant);
-    applyThemeTokens(resolvedThemeId);
-    document.documentElement.dataset.theme = resolvedThemeId;
-  }, [resolvedThemeId]);
+    const definition = getThemeDefinition(activeThemeId);
+    applyThemeToDocument(definition.variant);
+    applyThemeTokens(activeThemeId);
+    document.documentElement.dataset.theme = activeThemeId;
+  }, [activeThemeId, preview]);
 
   const value: ThemeContextValue = {
     userThemePreference,
     setUserThemePreference,
-    resolvedThemeId,
+    resolvedThemeId: activeThemeId,
     resolvedTheme,
     mcpHostStyles,
+    customThemes,
+    saveCustomTheme,
+    deleteCustomTheme,
+    previewCustomTheme,
   };
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
