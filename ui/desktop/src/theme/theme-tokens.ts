@@ -18,8 +18,9 @@ import type {
   McpUiStyleVariableKey,
   McpUiStyles,
 } from '@modelcontextprotocol/ext-apps/app-bridge';
+import type { CustomTheme } from './theme-schema';
 
-type ThemeTokens = Record<McpUiStyleVariableKey, string>;
+export type ThemeTokens = Record<McpUiStyleVariableKey, string>;
 
 // Subset of keys that are the same across both themes.
 type BaseTokenKey = Extract<
@@ -260,8 +261,10 @@ const auraColorTokens: ColorTokens = {
 
 // Aura is monospace-first — override the shared sans family.
 const auraFontTokens: Partial<Pick<ThemeTokens, BaseTokenKey>> = {
-  '--font-sans': 'ui-monospace, "SFMono-Regular", "Menlo", "Cascadia Mono", "Segoe UI Mono", monospace',
-  '--font-mono': 'ui-monospace, "SFMono-Regular", "Menlo", "Cascadia Mono", "Segoe UI Mono", monospace',
+  '--font-sans':
+    'ui-monospace, "SFMono-Regular", "Menlo", "Cascadia Mono", "Segoe UI Mono", monospace',
+  '--font-mono':
+    'ui-monospace, "SFMono-Regular", "Menlo", "Cascadia Mono", "Segoe UI Mono", monospace',
 };
 
 // ---------------------------------------------------------------------------
@@ -277,10 +280,10 @@ export const auraTokens: ThemeTokens = { ...baseTokens, ...auraFontTokens, ...au
 // the token system; `tokens` is the map applied to :root. Adding a future theme
 // is a single entry here plus its token map above.
 // ---------------------------------------------------------------------------
-export type ThemeId = 'light' | 'dark' | 'aura';
+export type ThemeId = string;
 export type ThemeVariant = 'light' | 'dark';
 
-interface ThemeDefinition {
+export interface ThemeDefinition {
   variant: ThemeVariant;
   tokens: ThemeTokens;
 }
@@ -290,6 +293,32 @@ export const themes: Record<ThemeId, ThemeDefinition> = {
   dark: { variant: 'dark', tokens: darkTokens },
   aura: { variant: 'dark', tokens: auraTokens },
 };
+
+const customThemeIds = new Set<string>();
+
+export function registerCustomTheme(theme: CustomTheme): void {
+  const baseTokens = theme.baseVariant === 'dark' ? darkTokens : lightTokens;
+  const tokens = { ...baseTokens };
+
+  for (const [key, value] of Object.entries(theme.tokens)) {
+    if (Object.hasOwn(baseTokens, key)) {
+      tokens[key as McpUiStyleVariableKey] = value;
+    }
+  }
+
+  themes[theme.id] = { variant: theme.baseVariant, tokens };
+  customThemeIds.add(theme.id);
+}
+
+export function unregisterCustomTheme(themeId: string): void {
+  if (!customThemeIds.has(themeId)) return;
+  delete themes[themeId];
+  customThemeIds.delete(themeId);
+}
+
+export function getThemeDefinition(themeId: ThemeId): ThemeDefinition {
+  return themes[themeId] ?? themes.light;
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -339,7 +368,7 @@ const HOST_FONT_CSS = `
  * css.fonts provides @font-face rules so sandboxed apps can load host fonts.
  */
 export function buildMcpHostStyles(themeId: ThemeId = 'light'): McpUiHostStyles {
-  const tokens = (themes[themeId] ?? themes.light).tokens;
+  const { tokens } = getThemeDefinition(themeId);
   const isBuiltinVariant = themeId === 'light' || themeId === 'dark';
   const variables: McpUiStyles = {} as McpUiStyles;
   for (const key of Object.keys(lightTokens) as McpUiStyleVariableKey[]) {
@@ -363,8 +392,8 @@ export function getResolvedTheme(): ThemeId {
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
   const stored = localStorage.getItem('theme');
-  if (stored === 'aura') return 'aura';
-  return stored === 'dark' ? 'dark' : 'light';
+  if (stored === 'aura' || stored === 'dark' || stored === 'light') return stored;
+  return 'light';
 }
 
 /**
@@ -373,7 +402,7 @@ export function getResolvedTheme(): ThemeId {
  */
 export function applyThemeTokens(theme?: ThemeId): void {
   const resolved = theme ?? getResolvedTheme();
-  const { tokens } = themes[resolved] ?? themes.light;
+  const { tokens } = getThemeDefinition(resolved);
   const root = document.documentElement;
   for (const [key, value] of Object.entries(tokens)) {
     root.style.setProperty(key, value);

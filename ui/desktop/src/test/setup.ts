@@ -88,6 +88,7 @@ Object.defineProperty(window, 'electron', {
     getIsFullScreen: vi.fn(() => Promise.resolve(false)),
     logInfo: vi.fn(),
     logError: vi.fn(),
+    broadcastThemeChange: vi.fn(),
     on: vi.fn(() => () => {}),
   },
 });

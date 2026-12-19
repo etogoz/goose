@@ -5,10 +5,12 @@ import { ConfigProvider } from './components/ConfigContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import SuspenseLoader from './suspense-loader';
 import { applyThemeTokens } from './theme/theme-tokens';
+import { getStoredActiveThemeId, restoreCustomThemes } from './theme/theme-studio-store';
 import { currentLocale, currentMessageLocale, loadMessages } from './i18n';
 
 // Apply theme tokens to :root before first paint.
-applyThemeTokens();
+const storedThemes = restoreCustomThemes();
+applyThemeTokens(getStoredActiveThemeId(storedThemes) ?? undefined);
 
 const App = lazy(() => import('./App'));
 
